@@ -168,18 +168,29 @@ internal sealed class MonitorForm : Form
         };
     }
 
+    private Point GetDefaultLocation()
+    {
+        var bounds = Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
+        double dpi = DeviceDpi > 0 ? DeviceDpi : 96.0;
+        int rightMargin = (int)Math.Round(dpi * 2.0 / 2.54);
+        int topMargin = (int)Math.Round(dpi * 1.0 / 2.54);
+        return new Point(
+            bounds.Right - rightMargin - Width,
+            bounds.Top + topMargin);
+    }
+
     private void LoadPosition()
     {
         try
         {
             if (!File.Exists(_settingsPath))
             {
-                Location = new Point(24, 24);
+                Location = GetDefaultLocation();
                 return;
             }
 
             var data = JsonSerializer.Deserialize<WidgetPosition>(File.ReadAllText(_settingsPath));
-            if (data is null) { Location = new Point(24, 24); return; }
+            if (data is null) { Location = GetDefaultLocation(); return; }
 
             var bounds = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1080);
             int x = Math.Clamp(data.X, bounds.Left, Math.Max(bounds.Left, bounds.Right - Width));
@@ -188,7 +199,7 @@ internal sealed class MonitorForm : Form
         }
         catch
         {
-            Location = new Point(24, 24);
+            Location = GetDefaultLocation();
         }
     }
 
