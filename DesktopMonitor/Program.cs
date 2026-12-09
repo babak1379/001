@@ -277,10 +277,11 @@ internal sealed class WidgetSurface : Control
             TextRenderer.MeasureText("CPU", nameFont, Size.Empty, measureFlags).Width,
             TextRenderer.MeasureText("RAM", nameFont, Size.Empty, measureFlags).Width);
         int maxValueWidth = TextRenderer.MeasureText("100%", valueFont, Size.Empty, measureFlags).Width;
+        int extraWidth = TextRenderer.MeasureText("00", valueFont, Size.Empty, measureFlags).Width;
 
         DividerX = 4 + labelWidth + 2;
         int valueX = DividerX + 3;
-        PreferredWidth = valueX + maxValueWidth + 1;
+        PreferredWidth = valueX + maxValueWidth + extraWidth + 1;
 
         SetStyle(
             ControlStyles.UserPaint |
