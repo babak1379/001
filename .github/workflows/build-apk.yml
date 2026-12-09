@@ -1,10 +1,19 @@
 name: Build Persian Calendar APK
+
 on:
   workflow_dispatch:
   push:
     branches: [ master, main ]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
