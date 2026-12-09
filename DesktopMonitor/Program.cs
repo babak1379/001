@@ -42,7 +42,7 @@ internal sealed class MonitorForm : Form
         TopMost = false;
         BackColor = TransparencyColor;
         TransparencyKey = TransparencyColor;
-        ClientSize = new Size(116, 48);
+        ClientSize = new Size(92, 48);
         DoubleBuffered = true;
 
         _surface.Dock = DockStyle.Fill;
@@ -314,22 +314,11 @@ internal sealed class WidgetSurface : Control
                          TextFormatFlags.NoPadding |
                          TextFormatFlags.SingleLine;
 
-        var measureFlags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
-        int cpuLabelWidth = TextRenderer.MeasureText("CPU", nameFont, Size.Empty, measureFlags).Width;
-        int ramLabelWidth = TextRenderer.MeasureText("RAM", nameFont, Size.Empty, measureFlags).Width;
-        int cpuValueWidth = TextRenderer.MeasureText(CpuText, valueFont, Size.Empty, measureFlags).Width;
-        int ramValueWidth = TextRenderer.MeasureText(RamText, valueFont, Size.Empty, measureFlags).Width;
-
-        int cpuGap = Math.Max(0, area.Width - 3 - cpuValueWidth - (4 + cpuLabelWidth));
-        int ramGap = Math.Max(0, area.Width - 3 - ramValueWidth - (4 + ramLabelWidth));
-        int cpuShift = cpuGap / 2;
-        int ramShift = ramGap / 2;
-
         TextRenderer.DrawText(graphics, "CPU", nameFont, new Rectangle(4, 0, dividerX - 7, dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 2, 0, area.Width - dividerX - 5 - cpuShift, dividerY), TextColor, valueFlags);
+        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 2, 0, area.Width - dividerX - 5, dividerY), TextColor, valueFlags);
 
         TextRenderer.DrawText(graphics, "RAM", nameFont, new Rectangle(4, dividerY, dividerX - 7, area.Height - dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 2, dividerY, area.Width - dividerX - 5 - ramShift, area.Height - dividerY), TextColor, valueFlags);
+        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 2, dividerY, area.Width - dividerX - 5, area.Height - dividerY), TextColor, valueFlags);
     }
 }
 
