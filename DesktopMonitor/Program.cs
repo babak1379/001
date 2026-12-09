@@ -42,7 +42,7 @@ internal sealed class MonitorForm : Form
         TopMost = false;
         BackColor = TransparencyColor;
         TransparencyKey = TransparencyColor;
-        ClientSize = new Size(116, 48);
+        ClientSize = new Size(81, 48);
         DoubleBuffered = true;
 
         _surface.Dock = DockStyle.Fill;
@@ -291,7 +291,7 @@ internal sealed class WidgetSurface : Control
             graphics.FillRectangle(backgroundBrush, area);
         }
 
-        int dividerX = 46;
+        int dividerX = 42;
         int dividerY = area.Height / 2;
 
         using (var linePen = new Pen(LineColor, 1))
@@ -301,9 +301,8 @@ internal sealed class WidgetSurface : Control
             graphics.DrawLine(linePen, 0, dividerY, area.Width - 1, dividerY);
         }
 
-        using var textBrush = new SolidBrush(TextColor);
         using var nameFont = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
-        using var valueFont = new Font("Segoe UI", 10.5f, FontStyle.Bold, GraphicsUnit.Point);
+        using var valueFont = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
 
         var nameFlags = TextFormatFlags.Left |
                         TextFormatFlags.VerticalCenter |
@@ -316,10 +315,10 @@ internal sealed class WidgetSurface : Control
                          TextFormatFlags.SingleLine;
 
         TextRenderer.DrawText(graphics, "CPU", nameFont, new Rectangle(4, 0, dividerX - 7, dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 3, 0, area.Width - dividerX - 7, dividerY), TextColor, valueFlags);
+        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 2, 0, area.Width - dividerX - 5, dividerY), TextColor, valueFlags);
 
         TextRenderer.DrawText(graphics, "RAM", nameFont, new Rectangle(4, dividerY, dividerX - 7, area.Height - dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 3, dividerY, area.Width - dividerX - 7, area.Height - dividerY), TextColor, valueFlags);
+        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 2, dividerY, area.Width - dividerX - 5, area.Height - dividerY), TextColor, valueFlags);
     }
 }
 
