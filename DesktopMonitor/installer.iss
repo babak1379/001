@@ -1,5 +1,5 @@
 #define AppName "Desktop CPU RAM Monitor"
-#define AppVersion "1.0.1"
+#define AppVersion "1.0.2"
 #define AppPublisher "Abbas"
 #define AppExeName "DesktopCpuRamMonitor.exe"
 
@@ -23,11 +23,10 @@ UninstallDisplayIcon={app}\{#AppExeName}
 Name: "autostart"; Description: "Run automatically when Windows starts"; Flags: unchecked
 
 [Files]
-Source: "publish\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: autostart
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DesktopCpuRamMonitor"; ValueData: """{app}\{#AppExeName}"""; Tasks: autostart; Flags: uninsdeletevalue
