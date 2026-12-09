@@ -291,7 +291,7 @@ internal sealed class WidgetSurface : Control
             graphics.FillRectangle(backgroundBrush, area);
         }
 
-        int dividerX = 77;
+        int dividerX = 42;
         int dividerY = area.Height / 2;
 
         using (var linePen = new Pen(LineColor, 1))
