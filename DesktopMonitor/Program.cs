@@ -36,6 +36,7 @@ internal sealed class MonitorForm : Form
     public MonitorForm()
     {
         Text = "Desktop CPU RAM Monitor";
+        AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -56,6 +57,8 @@ internal sealed class MonitorForm : Form
         _timer.Tick += (_, _) => RefreshReadings();
         Shown += (_, _) =>
         {
+            // Enforce the measured compact width after WinForms finishes initial layout.
+            ClientSize = new Size(_surface.PreferredWidth, 48);
             RefreshReadings();
             _timer.Start();
         };
@@ -277,7 +280,7 @@ internal sealed class WidgetSurface : Control
 
         DividerX = 4 + labelWidth + 2;
         int valueX = DividerX + 3;
-        PreferredWidth = valueX + maxValueWidth + 3;
+        PreferredWidth = valueX + maxValueWidth + 1;
 
         SetStyle(
             ControlStyles.UserPaint |
@@ -324,13 +327,13 @@ internal sealed class WidgetSurface : Control
                         TextFormatFlags.NoPadding |
                         TextFormatFlags.SingleLine;
 
-        var valueFlags = TextFormatFlags.Left |
+        var valueFlags = TextFormatFlags.HorizontalCenter |
                          TextFormatFlags.VerticalCenter |
                          TextFormatFlags.NoPadding |
                          TextFormatFlags.SingleLine;
 
         int valueX = dividerX + 3;
-        int valueWidth = area.Width - valueX - 3;
+        int valueWidth = area.Width - valueX - 1;
 
         TextRenderer.DrawText(graphics, "CPU", nameFont, new Rectangle(4, 0, dividerX - 6, dividerY), TextColor, nameFlags);
         TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(valueX, 0, valueWidth, dividerY), TextColor, valueFlags);
