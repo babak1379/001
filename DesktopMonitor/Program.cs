@@ -314,11 +314,24 @@ internal sealed class WidgetSurface : Control
                          TextFormatFlags.NoPadding |
                          TextFormatFlags.SingleLine;
 
+        var measureFlags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+        const int previousTableWidth = 116;
+
+        int cpuLabelWidth = TextRenderer.MeasureText("CPU", nameFont, Size.Empty, measureFlags).Width;
+        int ramLabelWidth = TextRenderer.MeasureText("RAM", nameFont, Size.Empty, measureFlags).Width;
+        int cpuValueWidth = TextRenderer.MeasureText(CpuText, valueFont, Size.Empty, measureFlags).Width;
+        int ramValueWidth = TextRenderer.MeasureText(RamText, valueFont, Size.Empty, measureFlags).Width;
+
+        int cpuPreviousGap = Math.Max(0, previousTableWidth - 3 - cpuValueWidth - (4 + cpuLabelWidth));
+        int ramPreviousGap = Math.Max(0, previousTableWidth - 3 - ramValueWidth - (4 + ramLabelWidth));
+        int cpuValueRight = previousTableWidth - 3 - cpuPreviousGap / 2;
+        int ramValueRight = previousTableWidth - 3 - ramPreviousGap / 2;
+
         TextRenderer.DrawText(graphics, "CPU", nameFont, new Rectangle(4, 0, dividerX - 7, dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 2, 0, area.Width - dividerX - 5, dividerY), TextColor, valueFlags);
+        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 2, 0, Math.Max(1, cpuValueRight - dividerX - 2), dividerY), TextColor, valueFlags);
 
         TextRenderer.DrawText(graphics, "RAM", nameFont, new Rectangle(4, dividerY, dividerX - 7, area.Height - dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 2, dividerY, area.Width - dividerX - 5, area.Height - dividerY), TextColor, valueFlags);
+        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 2, dividerY, Math.Max(1, ramValueRight - dividerX - 2), area.Height - dividerY), TextColor, valueFlags);
     }
 }
 
