@@ -42,7 +42,7 @@ internal sealed class MonitorForm : Form
         TopMost = false;
         BackColor = TransparencyColor;
         TransparencyKey = TransparencyColor;
-        ClientSize = new Size(81, 48);
+        ClientSize = new Size(116, 48);
         DoubleBuffered = true;
 
         _surface.Dock = DockStyle.Fill;
@@ -291,7 +291,7 @@ internal sealed class WidgetSurface : Control
             graphics.FillRectangle(backgroundBrush, area);
         }
 
-        int dividerX = 42;
+        int dividerX = 77;
         int dividerY = area.Height / 2;
 
         using (var linePen = new Pen(LineColor, 1))
