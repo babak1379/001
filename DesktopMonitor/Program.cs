@@ -10,6 +10,8 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        using var mutex = new Mutex(true, @"Local\DesktopCpuRamMonitor_SingleInstance", out bool createdNew);
+        if (!createdNew) return;
         ApplicationConfiguration.Initialize();
         Application.Run(new MonitorForm());
     }
@@ -33,7 +35,6 @@ internal sealed class MonitorForm : Form
     private bool _hasCpuSample;
     private bool _dragging;
     private Point _dragOffset;
-    private bool _desktopAttached;
 
     public MonitorForm()
     {
@@ -68,7 +69,6 @@ internal sealed class MonitorForm : Form
         Controls.Add(table);
 
         LoadPosition();
-        RegisterStartup();
         AttachDragHandlers(this);
         AttachDragHandlers(table);
         foreach (Control control in table.Controls)
@@ -77,7 +77,6 @@ internal sealed class MonitorForm : Form
         _timer.Tick += (_, _) => RefreshReadings();
         Shown += (_, _) =>
         {
-            AttachToDesktop();
             RefreshReadings();
             _timer.Start();
         };
@@ -202,48 +201,6 @@ internal sealed class MonitorForm : Form
             File.WriteAllText(_settingsPath, JsonSerializer.Serialize(new WidgetPosition(Left, Top)));
         }
         catch { }
-    }
-
-    private static void RegisterStartup()
-    {
-        try
-        {
-            string? executable = Environment.ProcessPath;
-            if (string.IsNullOrWhiteSpace(executable)) return;
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
-            key?.SetValue("DesktopCpuRamMonitor", $"\"{executable}\"");
-        }
-        catch { }
-    }
-
-    private void AttachToDesktop()
-    {
-        try
-        {
-            IntPtr worker = NativeMethods.FindDesktopWorkerW();
-            if (worker == IntPtr.Zero) return;
-
-            const int GwlStyle = -16;
-            const long WsChild = 0x40000000L;
-            const long WsPopup = 0x80000000L;
-            long style = NativeMethods.GetWindowLong(Handle, GwlStyle);
-            style = (style & ~WsPopup) | WsChild;
-            NativeMethods.SetWindowLong(Handle, GwlStyle, style);
-            NativeMethods.SetParent(Handle, worker);
-
-            const uint SwpNoSize = 0x0001;
-            const uint SwpNoZOrder = 0x0004;
-            const uint SwpNoActivate = 0x0010;
-            const uint SwpFrameChanged = 0x0020;
-            NativeMethods.SetWindowPos(Handle, IntPtr.Zero, Left, Top, 0, 0,
-                SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
-            _desktopAttached = true;
-        }
-        catch
-        {
-            _desktopAttached = false;
-        }
     }
 
     private sealed record WidgetPosition(int X, int Y);
