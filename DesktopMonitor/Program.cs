@@ -42,7 +42,7 @@ internal sealed class MonitorForm : Form
         TopMost = false;
         BackColor = TransparencyColor;
         TransparencyKey = TransparencyColor;
-        ClientSize = new Size(92, 48);
+        ClientSize = new Size(_surface.PreferredWidth, 48);
         DoubleBuffered = true;
 
         _surface.Dock = DockStyle.Fill;
@@ -261,9 +261,24 @@ internal sealed class WidgetSurface : Control
     public Color TextColor { get; set; } = Color.White;
     public Color BackgroundColor { get; set; } = Color.Transparent;
     public Color LineColor { get; set; } = Color.Gainsboro;
+    public int DividerX { get; }
+    public int PreferredWidth { get; }
 
     public WidgetSurface()
     {
+        using var nameFont = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
+        using var valueFont = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
+        var measureFlags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+
+        int labelWidth = Math.Max(
+            TextRenderer.MeasureText("CPU", nameFont, Size.Empty, measureFlags).Width,
+            TextRenderer.MeasureText("RAM", nameFont, Size.Empty, measureFlags).Width);
+        int maxValueWidth = TextRenderer.MeasureText("100%", valueFont, Size.Empty, measureFlags).Width;
+
+        DividerX = 4 + labelWidth + 2;
+        int valueX = DividerX + 3;
+        PreferredWidth = valueX + maxValueWidth + 3;
+
         SetStyle(
             ControlStyles.UserPaint |
             ControlStyles.AllPaintingInWmPaint |
@@ -291,7 +306,7 @@ internal sealed class WidgetSurface : Control
             graphics.FillRectangle(backgroundBrush, area);
         }
 
-        int dividerX = 42;
+        int dividerX = DividerX;
         int dividerY = area.Height / 2;
 
         using (var linePen = new Pen(LineColor, 1))
@@ -309,29 +324,19 @@ internal sealed class WidgetSurface : Control
                         TextFormatFlags.NoPadding |
                         TextFormatFlags.SingleLine;
 
-        var valueFlags = TextFormatFlags.Right |
+        var valueFlags = TextFormatFlags.Left |
                          TextFormatFlags.VerticalCenter |
                          TextFormatFlags.NoPadding |
                          TextFormatFlags.SingleLine;
 
-        var measureFlags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
-        const int previousTableWidth = 116;
+        int valueX = dividerX + 3;
+        int valueWidth = area.Width - valueX - 3;
 
-        int cpuLabelWidth = TextRenderer.MeasureText("CPU", nameFont, Size.Empty, measureFlags).Width;
-        int ramLabelWidth = TextRenderer.MeasureText("RAM", nameFont, Size.Empty, measureFlags).Width;
-        int cpuValueWidth = TextRenderer.MeasureText(CpuText, valueFont, Size.Empty, measureFlags).Width;
-        int ramValueWidth = TextRenderer.MeasureText(RamText, valueFont, Size.Empty, measureFlags).Width;
+        TextRenderer.DrawText(graphics, "CPU", nameFont, new Rectangle(4, 0, dividerX - 6, dividerY), TextColor, nameFlags);
+        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(valueX, 0, valueWidth, dividerY), TextColor, valueFlags);
 
-        int cpuPreviousGap = Math.Max(0, previousTableWidth - 3 - cpuValueWidth - (4 + cpuLabelWidth));
-        int ramPreviousGap = Math.Max(0, previousTableWidth - 3 - ramValueWidth - (4 + ramLabelWidth));
-        int cpuValueRight = previousTableWidth - 3 - cpuPreviousGap / 2;
-        int ramValueRight = previousTableWidth - 3 - ramPreviousGap / 2;
-
-        TextRenderer.DrawText(graphics, "CPU", nameFont, new Rectangle(4, 0, dividerX - 7, dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 2, 0, Math.Max(1, cpuValueRight - dividerX - 2), dividerY), TextColor, valueFlags);
-
-        TextRenderer.DrawText(graphics, "RAM", nameFont, new Rectangle(4, dividerY, dividerX - 7, area.Height - dividerY), TextColor, nameFlags);
-        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 2, dividerY, Math.Max(1, ramValueRight - dividerX - 2), area.Height - dividerY), TextColor, valueFlags);
+        TextRenderer.DrawText(graphics, "RAM", nameFont, new Rectangle(4, dividerY, dividerX - 6, area.Height - dividerY), TextColor, nameFlags);
+        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(valueX, dividerY, valueWidth, area.Height - dividerY), TextColor, valueFlags);
     }
 }
 
