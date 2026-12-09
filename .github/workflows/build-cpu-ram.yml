@@ -1,4 +1,4 @@
-name: Build CPU RAM Desktop EXE
+name: Build CPU RAM Desktop Installer
 
 on:
   workflow_dispatch:
@@ -26,9 +26,15 @@ jobs:
       - name: Publish self-contained Windows executable
         run: dotnet publish DesktopMonitor/DesktopCpuRamMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 
-      - name: Upload Windows EXE
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" DesktopMonitor/installer.iss'
+
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: DesktopCpuRamMonitor-Windows10-x64
-          path: publish/DesktopCpuRamMonitor.exe
+          name: DesktopCpuRamMonitor-Setup-Windows10-x64
+          path: installer/DesktopCpuRamMonitor-Setup.exe
           if-no-files-found: error
