@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Microsoft.Win32;
 
 namespace DesktopCpuRamMonitor;
 
@@ -12,6 +10,7 @@ internal static class Program
     {
         using var mutex = new Mutex(true, @"Local\DesktopCpuRamMonitor_SingleInstance", out bool createdNew);
         if (!createdNew) return;
+
         ApplicationConfiguration.Initialize();
         Application.Run(new MonitorForm());
     }
@@ -21,10 +20,8 @@ internal sealed class MonitorForm : Form
 {
     private const int UpdateIntervalMs = 1000;
     private static readonly Color TransparencyColor = Color.Fuchsia;
-    private readonly Label _cpuName = MakeLabel("CPU", 10, Color.Gainsboro, ContentAlignment.MiddleLeft);
-    private readonly Label _cpuValue = MakeLabel("--%", 11, Color.White, ContentAlignment.MiddleRight, true);
-    private readonly Label _ramName = MakeLabel("RAM", 10, Color.Gainsboro, ContentAlignment.MiddleLeft);
-    private readonly Label _ramValue = MakeLabel("--%", 11, Color.White, ContentAlignment.MiddleRight, true);
+
+    private readonly WidgetSurface _surface = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = UpdateIntervalMs };
     private readonly string _settingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -48,31 +45,13 @@ internal sealed class MonitorForm : Form
         ClientSize = new Size(116, 48);
         DoubleBuffered = true;
 
-        var table = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.Transparent,
-            ColumnCount = 2,
-            RowCount = 2,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty,
-        };
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 68));
-        table.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
-        table.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        _surface.Dock = DockStyle.Fill;
+        Controls.Add(_surface);
 
-        table.Controls.Add(_cpuName, 0, 0);
-        table.Controls.Add(_cpuValue, 1, 0);
-        table.Controls.Add(_ramName, 0, 1);
-        table.Controls.Add(_ramValue, 1, 1);
-        Controls.Add(table);
-
-        LoadPosition();
+        LoadSettings();
+        BuildColorMenu();
         AttachDragHandlers(this);
-        AttachDragHandlers(table);
-        foreach (Control control in table.Controls)
-            AttachDragHandlers(control);
+        AttachDragHandlers(_surface);
 
         _timer.Tick += (_, _) => RefreshReadings();
         Shown += (_, _) =>
@@ -83,31 +62,58 @@ internal sealed class MonitorForm : Form
         FormClosing += (_, _) =>
         {
             _timer.Stop();
-            SavePosition();
+            SaveSettings();
         };
     }
 
-    private static Label MakeLabel(string text, float size, Color color,
-        ContentAlignment alignment, bool rightAligned = false)
+    private void BuildColorMenu()
     {
-        return new Label
+        var menu = new ContextMenuStrip();
+
+        menu.Items.Add("رنگ نوشته", null, (_, _) => ChooseColor(
+            _surface.TextColor, color => _surface.TextColor = color));
+
+        menu.Items.Add("رنگ زمینه جدول", null, (_, _) => ChooseColor(
+            _surface.BackgroundColor, color => _surface.BackgroundColor = color));
+
+        menu.Items.Add("رنگ خطوط جدول", null, (_, _) => ChooseColor(
+            _surface.LineColor, color => _surface.LineColor = color));
+
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("بازنشانی رنگ‌ها", null, (_, _) =>
         {
-            Text = text,
-            Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI", size, FontStyle.Bold, GraphicsUnit.Point),
-            ForeColor = color,
-            BackColor = Color.Transparent,
-            TextAlign = alignment,
-            AutoSize = false,
-            Margin = rightAligned ? new Padding(2, 0, 2, 0) : new Padding(2, 0, 0, 0),
-            UseMnemonic = false,
+            _surface.TextColor = Color.White;
+            _surface.BackgroundColor = Color.Transparent;
+            _surface.LineColor = Color.Gainsboro;
+            SaveSettings();
+        });
+
+        menu.Closed += (_, _) => SaveSettings();
+        _surface.ContextMenuStrip = menu;
+        ContextMenuStrip = menu;
+    }
+
+    private void ChooseColor(Color current, Action<Color> apply)
+    {
+        using var dialog = new ColorDialog
+        {
+            Color = current.A == 0 ? Color.White : current,
+            FullOpen = true,
+            AnyColor = true,
+            SolidColorOnly = true
         };
+
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        apply(dialog.Color);
+        _surface.Invalidate();
+        SaveSettings();
     }
 
     private void RefreshReadings()
     {
-        _cpuValue.Text = $"{ReadCpuPercent()}%";
-        _ramValue.Text = $"{ReadRamPercent()}%";
+        _surface.CpuText = $"{ReadCpuPercent()}%";
+        _surface.RamText = $"{ReadRamPercent()}%";
+        _surface.Invalidate();
     }
 
     private int ReadCpuPercent()
@@ -142,6 +148,7 @@ internal sealed class MonitorForm : Form
         {
             Length = (uint)Marshal.SizeOf<NativeMethods.MemoryStatusEx>()
         };
+
         return NativeMethods.GlobalMemoryStatusEx(ref memory)
             ? (int)Math.Clamp(memory.MemoryLoad, 0, 100)
             : 0;
@@ -155,16 +162,18 @@ internal sealed class MonitorForm : Form
             _dragging = true;
             _dragOffset = new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top);
         };
-        control.MouseMove += (_, e) =>
+
+        control.MouseMove += (_, _) =>
         {
             if (!_dragging || (Control.MouseButtons & MouseButtons.Left) == 0) return;
             Location = new Point(Cursor.Position.X - _dragOffset.X, Cursor.Position.Y - _dragOffset.Y);
         };
+
         control.MouseUp += (_, _) =>
         {
             if (!_dragging) return;
             _dragging = false;
-            SavePosition();
+            SaveSettings();
         };
     }
 
@@ -174,12 +183,11 @@ internal sealed class MonitorForm : Form
         double dpi = DeviceDpi > 0 ? DeviceDpi : 96.0;
         int rightMargin = (int)Math.Round(dpi * 2.0 / 2.54);
         int topMargin = (int)Math.Round(dpi * 1.0 / 2.54);
-        return new Point(
-            bounds.Right - rightMargin - Width,
-            bounds.Top + topMargin);
+
+        return new Point(bounds.Right - rightMargin - Width, bounds.Top + topMargin);
     }
 
-    private void LoadPosition()
+    private void LoadSettings()
     {
         try
         {
@@ -189,13 +197,24 @@ internal sealed class MonitorForm : Form
                 return;
             }
 
-            var data = JsonSerializer.Deserialize<WidgetPosition>(File.ReadAllText(_settingsPath));
-            if (data is null) { Location = GetDefaultLocation(); return; }
+            var data = JsonSerializer.Deserialize<WidgetSettings>(File.ReadAllText(_settingsPath));
+            if (data is null)
+            {
+                Location = GetDefaultLocation();
+                return;
+            }
 
             var bounds = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1080);
             int x = Math.Clamp(data.X, bounds.Left, Math.Max(bounds.Left, bounds.Right - Width));
             int y = Math.Clamp(data.Y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - Height));
             Location = new Point(x, y);
+
+            if (data.TextColorArgb.HasValue)
+                _surface.TextColor = Color.FromArgb(data.TextColorArgb.Value);
+            if (data.BackgroundColorArgb.HasValue)
+                _surface.BackgroundColor = Color.FromArgb(data.BackgroundColorArgb.Value);
+            if (data.LineColorArgb.HasValue)
+                _surface.LineColor = Color.FromArgb(data.LineColorArgb.Value);
         }
         catch
         {
@@ -203,18 +222,105 @@ internal sealed class MonitorForm : Form
         }
     }
 
-    private void SavePosition()
+    private void SaveSettings()
     {
         try
         {
             string? directory = Path.GetDirectoryName(_settingsPath);
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            File.WriteAllText(_settingsPath, JsonSerializer.Serialize(new WidgetPosition(Left, Top)));
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            var data = new WidgetSettings(
+                Left,
+                Top,
+                _surface.TextColor.ToArgb(),
+                _surface.BackgroundColor.ToArgb(),
+                _surface.LineColor.ToArgb());
+
+            File.WriteAllText(_settingsPath, JsonSerializer.Serialize(data));
         }
-        catch { }
+        catch
+        {
+            // Settings are optional; the monitor remains usable if writing is blocked.
+        }
     }
 
-    private sealed record WidgetPosition(int X, int Y);
+    private sealed record WidgetSettings(
+        int X,
+        int Y,
+        int? TextColorArgb = null,
+        int? BackgroundColorArgb = null,
+        int? LineColorArgb = null);
+}
+
+internal sealed class WidgetSurface : Control
+{
+    public string CpuText { get; set; } = "--%";
+    public string RamText { get; set; } = "--%";
+
+    public Color TextColor { get; set; } = Color.White;
+    public Color BackgroundColor { get; set; } = Color.Transparent;
+    public Color LineColor { get; set; } = Color.Gainsboro;
+
+    public WidgetSurface()
+    {
+        SetStyle(
+            ControlStyles.UserPaint |
+            ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer |
+            ControlStyles.SupportsTransparentBackColor,
+            true);
+
+        BackColor = Color.Transparent;
+        Font = new Font("Segoe UI", 10, FontStyle.Bold, GraphicsUnit.Point);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+
+        var graphics = e.Graphics;
+        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+
+        var area = ClientRectangle;
+        if (area.Width <= 1 || area.Height <= 1) return;
+
+        if (BackgroundColor.A > 0)
+        {
+            using var backgroundBrush = new SolidBrush(BackgroundColor);
+            graphics.FillRectangle(backgroundBrush, area);
+        }
+
+        int dividerX = 46;
+        int dividerY = area.Height / 2;
+
+        using (var linePen = new Pen(LineColor, 1))
+        {
+            graphics.DrawRectangle(linePen, 0, 0, area.Width - 1, area.Height - 1);
+            graphics.DrawLine(linePen, dividerX, 0, dividerX, area.Height - 1);
+            graphics.DrawLine(linePen, 0, dividerY, area.Width - 1, dividerY);
+        }
+
+        using var textBrush = new SolidBrush(TextColor);
+        using var nameFont = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point);
+        using var valueFont = new Font("Segoe UI", 10.5f, FontStyle.Bold, GraphicsUnit.Point);
+
+        var nameFlags = TextFormatFlags.Left |
+                        TextFormatFlags.VerticalCenter |
+                        TextFormatFlags.NoPadding |
+                        TextFormatFlags.SingleLine;
+
+        var valueFlags = TextFormatFlags.Right |
+                         TextFormatFlags.VerticalCenter |
+                         TextFormatFlags.NoPadding |
+                         TextFormatFlags.SingleLine;
+
+        TextRenderer.DrawText(graphics, "CPU", nameFont, new Rectangle(4, 0, dividerX - 7, dividerY), TextColor, nameFlags);
+        TextRenderer.DrawText(graphics, CpuText, valueFont, new Rectangle(dividerX + 3, 0, area.Width - dividerX - 7, dividerY), TextColor, valueFlags);
+
+        TextRenderer.DrawText(graphics, "RAM", nameFont, new Rectangle(4, dividerY, dividerX - 7, area.Height - dividerY), TextColor, nameFlags);
+        TextRenderer.DrawText(graphics, RamText, valueFont, new Rectangle(dividerX + 3, dividerY, area.Width - dividerX - 7, area.Height - dividerY), TextColor, valueFlags);
+    }
 }
 
 internal static class NativeMethods
@@ -248,67 +354,4 @@ internal static class NativeMethods
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern IntPtr FindWindow(string? className, string? windowName);
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string? className, string? windowName);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint message, IntPtr wParam,
-        IntPtr lParam, uint flags, uint timeout, out IntPtr result);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    internal static extern IntPtr SetParent(IntPtr child, IntPtr newParent);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
-    private static extern IntPtr GetWindowLongPtr64(IntPtr hwnd, int index);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
-    private static extern int GetWindowLong32(IntPtr hwnd, int index);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
-    private static extern IntPtr SetWindowLongPtr64(IntPtr hwnd, int index, IntPtr value);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
-    private static extern int SetWindowLong32(IntPtr hwnd, int index, int value);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y,
-        int cx, int cy, uint flags);
-
-    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
-
-    internal static long GetWindowLong(IntPtr hwnd, int index) =>
-        IntPtr.Size == 8 ? GetWindowLongPtr64(hwnd, index).ToInt64() : GetWindowLong32(hwnd, index);
-
-    internal static void SetWindowLong(IntPtr hwnd, int index, long value)
-    {
-        if (IntPtr.Size == 8) SetWindowLongPtr64(hwnd, index, new IntPtr(value));
-        else SetWindowLong32(hwnd, index, unchecked((int)value));
-    }
-
-    internal static IntPtr FindDesktopWorkerW()
-    {
-        IntPtr progman = FindWindow("Progman", null);
-        if (progman != IntPtr.Zero)
-            SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, 0, 1000, out _);
-
-        IntPtr worker = IntPtr.Zero;
-        EnumWindows((top, _) =>
-        {
-            IntPtr shellView = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
-            if (shellView == IntPtr.Zero) return true;
-            worker = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
-            return worker == IntPtr.Zero;
-        }, IntPtr.Zero);
-
-        return worker;
-    }
 }
