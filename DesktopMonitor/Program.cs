@@ -212,7 +212,7 @@ internal sealed class MonitorForm : Form
             if (string.IsNullOrWhiteSpace(executable)) return;
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(
                 @"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
-            key?.SetValue("DesktopCpuRamMonitor", $"\\\"{executable}\\\"");
+            key?.SetValue("DesktopCpuRamMonitor", $"\"{executable}\"");
         }
         catch { }
     }
@@ -226,7 +226,7 @@ internal sealed class MonitorForm : Form
 
             const int GwlStyle = -16;
             const long WsChild = 0x40000000L;
-            const long WsPopup = unchecked((int)0x80000000);
+            const long WsPopup = 0x80000000L;
             long style = NativeMethods.GetWindowLong(Handle, GwlStyle);
             style = (style & ~WsPopup) | WsChild;
             NativeMethods.SetWindowLong(Handle, GwlStyle, style);
