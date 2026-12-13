@@ -2,6 +2,7 @@
 # Requires: Python 3.10+ and psutil
 # Run: py -m pip install psutil && pyw network_monitor.py
 
+import ctypes
 import json
 import os
 import sys
@@ -35,6 +36,14 @@ RUN_VALUE = "NetworkMonitor"
 
 class NetworkMonitor:
     def __init__(self):
+        # Avoid duplicate launches when both a Startup-folder shortcut and the
+        # registry Run entry are present.
+        self._mutex = ctypes.windll.kernel32.CreateMutexW(
+            None, True, "NetworkMonitor_SingleInstance_Abbas"
+        )
+        if ctypes.windll.kernel32.GetLastError() == 183:
+            raise SystemExit(0)
+
         self.settings = self.load_settings()
         self.accent = self.settings.get("color", "#D9E7F2")
         self.root = tk.Tk()
@@ -64,6 +73,7 @@ class NetworkMonitor:
         for widget in (self.root, self.canvas):
             widget.bind("<ButtonPress-1>", self.start_drag)
             widget.bind("<B1-Motion>", self.drag)
+            widget.bind("<ButtonRelease-1>", self.finish_drag)
             widget.bind("<Button-3>", self.show_menu)
             widget.bind("<Button-2>", self.show_menu)
 
@@ -77,7 +87,11 @@ class NetworkMonitor:
 
         self.draw()
         self.root.after(500, self.update_stats)
-        self.root.after(100, self.place_initially)
+        # Restore after the Windows desktop shell and display metrics settle.
+        self.root.after(900, self.place_initially)
+        # Keep Windows startup registered even if the user previously used
+        # the Startup-folder shortcut instead of the in-app switch.
+        self.ensure_startup()
 
     def load_settings(self):
         try:
@@ -91,8 +105,14 @@ class NetworkMonitor:
         try:
             os.makedirs(SETTINGS_DIR, exist_ok=True)
             with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump({"color": self.accent, "always_on_top": self.topmost_var.get()},
-                          f, ensure_ascii=False, indent=2)
+                data = dict(getattr(self, "settings", {}) or {})
+            data["color"] = self.accent
+            data["always_on_top"] = self.topmost_var.get()
+            if hasattr(self, "root") and self.root.winfo_exists():
+                data["position"] = [int(self.root.winfo_x()), int(self.root.winfo_y())]
+            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            self.settings = data
         except OSError as exc:
             messagebox.showerror(APP_TITLE, f"Could not save settings:\n{exc}", parent=self.root)
 
@@ -100,7 +120,23 @@ class NetworkMonitor:
         self.root.update_idletasks()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         w, h = self.canvas.winfo_reqwidth(), self.canvas.winfo_reqheight()
-        self.root.geometry(f"+{max(10, sw-w-30)}+{max(10, sh-h-100)}")
+        saved = self.settings.get("position")
+        if isinstance(saved, (list, tuple)) and len(saved) == 2:
+            try:
+                x, y = int(saved[0]), int(saved[1])
+            except (TypeError, ValueError):
+                x, y = sw - w - 30, sh - h - 100
+        else:
+            x, y = sw - w - 30, sh - h - 100
+        # Keep the whole widget visible if resolution or monitor layout changed.
+        x = min(max(0, x), max(0, sw - w))
+        y = min(max(0, y), max(0, sh - h))
+        self.root.geometry(f"+{x}+{y}")
+        self.save_settings()
+
+    def finish_drag(self, _event=None):
+        self.root.update_idletasks()
+        self.save_settings()
 
     def start_drag(self, event):
         self._drag_x = event.x_root - self.root.winfo_x()
@@ -143,19 +179,34 @@ class NetworkMonitor:
         except OSError:
             return False
 
-    def toggle_startup(self):
+    def set_startup(self, enabled):
         try:
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-                if self.startup_var.get():
+                if enabled:
                     winreg.SetValueEx(key, RUN_VALUE, 0, winreg.REG_SZ, self.startup_command())
                 else:
                     try:
                         winreg.DeleteValue(key, RUN_VALUE)
                     except FileNotFoundError:
                         pass
-        except OSError as exc:
-            self.startup_var.set(not self.startup_var.get())
-            messagebox.showerror(APP_TITLE, f"Could not change Windows startup setting:\n{exc}", parent=self.root)
+            return True
+        except OSError:
+            return False
+
+    def ensure_startup(self):
+        # Register the actual packaged EXE (or pythonw + script in source mode).
+        if self.set_startup(True):
+            self.startup_var.set(True)
+
+    def toggle_startup(self):
+        enabled = self.startup_var.get()
+        if not self.set_startup(enabled):
+            self.startup_var.set(not enabled)
+            messagebox.showerror(
+                APP_TITLE,
+                "Could not change Windows startup setting.",
+                parent=self.root
+            )
 
     def reset_position(self):
         self.place_initially()
