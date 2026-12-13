@@ -1,6 +1,7 @@
 # Network Monitor - Windows desktop widget
 # Requires: Python 3.10+ and psutil
 # Run: py -m pip install psutil && pyw network_monitor.py
+# Windows builds are produced automatically by .github/workflows/network-monitor-windows.yml
 
 import ctypes
 import json
