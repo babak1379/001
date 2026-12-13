@@ -48,6 +48,8 @@ class NetworkMonitor:
         self.settings = self.load_settings()
         self.accent = self.settings.get("color", "#D9E7F2")
         self.root = tk.Tk()
+        # Keep the window hidden until its final startup coordinates are set.
+        self.root.withdraw()
         self.root.title(APP_TITLE)
         self.root.overrideredirect(True)
         self.root.configure(bg=TRANSPARENT_KEY)
@@ -87,9 +89,11 @@ class NetworkMonitor:
         self.menu.add_command(label="Exit", command=self.root.destroy)
 
         self.draw()
+        # Apply the initial position before showing the window, avoiding the
+        # visible flash at Tk's default (0, 0) location.
+        self.place_initially()
+        self.root.deiconify()
         self.root.after(500, self.update_stats)
-        # Restore after the Windows desktop shell and display metrics settle.
-        self.root.after(900, self.place_initially)
         # Keep Windows startup registered even if the user previously used
         # the Startup-folder shortcut instead of the in-app switch.
         self.ensure_startup()
@@ -145,7 +149,7 @@ class NetworkMonitor:
         # Version the default-position layout. Existing installations already
         # have a saved position from the older build; ignore it once so this
         # corrected default is applied after upgrading, then preserve user moves.
-        position_version = 1
+        position_version = 2
         saved = self.settings.get("position")
         saved_version = self.settings.get("position_layout_version", 0)
         if saved_version >= position_version and isinstance(saved, (list, tuple)) and len(saved) == 2:
