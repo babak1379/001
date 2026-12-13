@@ -116,6 +116,28 @@ class NetworkMonitor:
         except OSError as exc:
             messagebox.showerror(APP_TITLE, f"Could not save settings:\n{exc}", parent=self.root)
 
+    def default_position(self, sw, sh, w, h):
+        # First launch/reset: 0.5 cm from the right edge and 4 cm above
+        # the top edge of the Windows taskbar (the work area's bottom).
+        dpi = self.root.winfo_fpixels("1i")
+        right_gap = round(dpi * 0.5 / 2.54)
+        taskbar_gap = round(dpi * 4.0 / 2.54)
+        work_bottom = sh
+        try:
+            class RECT(ctypes.Structure):
+                _fields_ = [
+                    ("left", ctypes.c_long), ("top", ctypes.c_long),
+                    ("right", ctypes.c_long), ("bottom", ctypes.c_long),
+                ]
+            work_area = RECT()
+            if ctypes.windll.user32.SystemParametersInfoW(
+                0x0030, 0, ctypes.byref(work_area), 0
+            ):
+                work_bottom = work_area.bottom
+        except (AttributeError, OSError):
+            pass
+        return sw - w - right_gap, work_bottom - h - taskbar_gap
+
     def place_initially(self):
         self.root.update_idletasks()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
@@ -125,9 +147,9 @@ class NetworkMonitor:
             try:
                 x, y = int(saved[0]), int(saved[1])
             except (TypeError, ValueError):
-                x, y = sw - w - 30, sh - h - 100
+                x, y = self.default_position(sw, sh, w, h)
         else:
-            x, y = sw - w - 30, sh - h - 100
+            x, y = self.default_position(sw, sh, w, h)
         # Keep the whole widget visible if resolution or monitor layout changed.
         x = min(max(0, x), max(0, sw - w))
         y = min(max(0, y), max(0, sh - h))
