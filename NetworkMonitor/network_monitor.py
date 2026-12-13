@@ -171,7 +171,7 @@ class NetworkMonitor:
         c.delete("all")
         f_title = tkfont.Font(family=FONT, size=self.font_size + 1, weight="bold")
         f_head = tkfont.Font(family=FONT, size=self.font_size, weight="bold")
-        f_body = tkfont.Font(family=FONT, size=self.font_size, weight="normal")
+        f_body = tkfont.Font(family=FONT, size=self.font_size, weight="bold")
 
         c.configure(width=1, height=1)
         c.update_idletasks()
