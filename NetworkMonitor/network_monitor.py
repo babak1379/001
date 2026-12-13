@@ -29,7 +29,7 @@ TRANSPARENT_KEY = "#010203"
 FONT = "Segoe UI"
 SETTINGS_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "NetworkMonitor")
 SETTINGS_FILE = os.path.join(SETTINGS_DIR, "settings.json")
-RUN_KEY = r"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "NetworkMonitor"
 
 
