@@ -142,8 +142,13 @@ class NetworkMonitor:
         self.root.update_idletasks()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         w, h = self.canvas.winfo_reqwidth(), self.canvas.winfo_reqheight()
+        # Version the default-position layout. Existing installations already
+        # have a saved position from the older build; ignore it once so this
+        # corrected default is applied after upgrading, then preserve user moves.
+        position_version = 1
         saved = self.settings.get("position")
-        if isinstance(saved, (list, tuple)) and len(saved) == 2:
+        saved_version = self.settings.get("position_layout_version", 0)
+        if saved_version >= position_version and isinstance(saved, (list, tuple)) and len(saved) == 2:
             try:
                 x, y = int(saved[0]), int(saved[1])
             except (TypeError, ValueError):
@@ -154,6 +159,7 @@ class NetworkMonitor:
         x = min(max(0, x), max(0, sw - w))
         y = min(max(0, y), max(0, sh - h))
         self.root.geometry(f"+{x}+{y}")
+        self.settings["position_layout_version"] = position_version
         self.save_settings()
 
     def finish_drag(self, _event=None):
