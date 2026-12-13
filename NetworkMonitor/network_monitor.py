@@ -104,8 +104,7 @@ class NetworkMonitor:
     def save_settings(self):
         try:
             os.makedirs(SETTINGS_DIR, exist_ok=True)
-            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                data = dict(getattr(self, "settings", {}) or {})
+            data = dict(getattr(self, "settings", {}) or {})
             data["color"] = self.accent
             data["always_on_top"] = self.topmost_var.get()
             if hasattr(self, "root") and self.root.winfo_exists():
@@ -209,6 +208,7 @@ class NetworkMonitor:
             )
 
     def reset_position(self):
+        self.settings.pop("position", None)
         self.place_initially()
 
     @staticmethod
