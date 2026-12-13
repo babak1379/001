@@ -1,0 +1,48 @@
+name: Build Windows Network Monitor
+
+on:
+  push:
+    paths:
+      - "NetworkMonitor/**"
+      - ".github/workflows/build-network-monitor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r NetworkMonitor/requirements.txt
+          python -m pip install pyinstaller
+
+      - name: Build standalone Windows executable
+        run: |
+          pyinstaller --clean --noconfirm --onefile --windowed --name NetworkMonitor NetworkMonitor/network_monitor.py
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetworkMonitor-Windows
+          path: dist/NetworkMonitor.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: \${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create v1.0.0 dist/NetworkMonitor.exe --repo $env:GITHUB_REPOSITORY --title "Network Monitor v1.0.0" --notes "Standalone Windows desktop network monitor. Download NetworkMonitor.exe and run it on Windows 10 or newer."
